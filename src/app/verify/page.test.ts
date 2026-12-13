@@ -176,3 +176,12 @@ describe('VerifyPage wallet mismatch check (#237)', () => {
     expect(errorText()).toContain(WALLET_B); // actual Freighter key
   });
 });
+
+it('keeps an associated ticket-code label when the field contains text', async () => {
+  await render();
+  const input = container.querySelector<HTMLInputElement>('#ticket-code');
+  expect(input).not.toBeNull();
+  if (!input) throw new Error('Missing ticket-code input');
+  input.value = 'sample-ticket';
+  expect(Array.from(input.labels ?? [], label => label.textContent)).toEqual(['Ticket code']);
+});

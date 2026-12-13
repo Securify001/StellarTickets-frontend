@@ -140,7 +140,9 @@ export default function VerifyPage() {
       </div>
 
       <form onSubmit={handleLookup} className="mt-6 flex gap-3">
+        <label htmlFor="ticket-code" className="sr-only">Ticket code</label>
         <input
+          id="ticket-code"
           required
           placeholder="Ticket code"
           value={code}
