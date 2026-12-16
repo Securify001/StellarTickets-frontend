@@ -128,4 +128,29 @@ describe('eventTimesPayload (#286)', () => {
     });
     expect(eventTimesPayload('2030-01-01T18:00', '2030-01-01T17:00')).toHaveProperty('error');
   });
+
+  it('rejects equal and reversed instants across different timezone offsets', () => {
+    expect(eventTimesPayload('2030-01-01T18:00:00Z', '2030-01-01T19:00:00+01:00')).toEqual({
+      error: 'Ends at must be after Starts at',
+    });
+    expect(eventTimesPayload('2030-01-01T18:00:00Z', '2030-01-01T18:30:00+01:00')).toEqual({
+      error: 'Ends at must be after Starts at',
+    });
+  });
+
+  it('handles timezone-ambiguous datetime-local strings consistently', () => {
+    expect(eventTimesPayload('2030-01-01T18:00', '2030-01-01T18:00:00')).toEqual({
+      error: 'Ends at must be after Starts at',
+    });
+    const payload = eventTimesPayload('2030-06-15T10:00', '2030-06-15T12:00');
+    expect(payload).not.toHaveProperty('error');
+    if ('startsAt' in payload && payload.endsAt) {
+      expect(Date.parse(payload.endsAt) - Date.parse(payload.startsAt)).toBe(2 * 60 * 60 * 1000);
+    }
+  });
+
+  it('throws RangeError for invalid date strings', () => {
+    expect(() => eventTimesPayload('not-a-date', '')).toThrow(RangeError);
+    expect(() => eventTimesPayload('2030-01-01T18:00', '2030-13-45T99:99')).toThrow(RangeError);
+  });
 });
