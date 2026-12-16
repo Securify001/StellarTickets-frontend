@@ -1,9 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiFetch, clearToken, getToken, isUnauthorized, setToken, TOKEN_KEY } from './api';
 import { useRouter, usePathname } from 'next/navigation';
-import { apiFetch, clearToken, getToken, setOnUnauthorized, setToken } from './api';
+import { apiFetch, clearToken, getToken, setOnUnauthorized, setToken, TOKEN_KEY } from './api';
 import type { Me } from './types';
 
 interface AuthResponse {
