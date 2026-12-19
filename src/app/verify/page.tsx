@@ -29,16 +29,22 @@ export default function VerifyPage() {
   const [code, setCode] = useState('');
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [actionBusy, setActionBusy] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [revoking, setRevoking] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [confirmCheckInOpen, setConfirmCheckInOpen] = useState(false);
   const [confirmRevokeOpen, setConfirmRevokeOpen] = useState(false);
 
   useRequireAuth();
 
   async function lookup(ticketCode: string) {
     setError(null);
+    setStatusMessage(null);
     setResult(null);
+    setConfirmCheckInOpen(false);
+    setConfirmRevokeOpen(false);
     setChecking(true);
     try {
       const res = await apiFetch<VerifyResult>(`/tickets/verify/${encodeURIComponent(ticketCode)}`);
@@ -76,9 +82,10 @@ export default function VerifyPage() {
   }
 
   async function handleCheckIn() {
-    if (!result || !user?.stellarPublicKey) return;
+    if (!result || !user?.stellarPublicKey || checkingIn || revoking) return;
     setError(null);
-    setActionBusy(true);
+    setStatusMessage(null);
+    setCheckingIn(true);
     try {
       if (!(await assertWalletMatches())) return;
       const { unsignedXdr } = await apiFetch<{ unsignedXdr: string }>(
@@ -92,20 +99,25 @@ export default function VerifyPage() {
         }),
       );
       setResult({ ...result, status: 'USED' });
+      const owner = result.ownerName.trim();
+      setStatusMessage(
+        owner ? `Ticket checked in successfully for ${owner}.` : 'Ticket checked in successfully.',
+      );
     } catch (err) {
       setError(getErrorMessage(err, 'Could not check in this ticket.'));
     } finally {
-      setActionBusy(false);
+      setCheckingIn(false);
+      setConfirmCheckInOpen(false);
     }
   }
 
   // #246: revoking is permanent, so the button only opens a confirmation;
   // the on-chain revoke runs from the dialog's confirm button.
   async function handleRevoke() {
-    setConfirmRevokeOpen(false);
-    if (!result || !user?.stellarPublicKey) return;
+    if (!result || !user?.stellarPublicKey || revoking || checkingIn) return;
     setError(null);
-    setActionBusy(true);
+    setStatusMessage(null);
+    setRevoking(true);
     try {
       if (!(await assertWalletMatches())) return;
       const { unsignedXdr } = await apiFetch<{ unsignedXdr: string }>(
@@ -119,10 +131,13 @@ export default function VerifyPage() {
         }),
       );
       setResult({ ...result, status: 'REVOKED' });
+      const owner = result.ownerName.trim();
+      setStatusMessage(owner ? `Ticket revoked for ${owner}.` : 'Ticket revoked.');
     } catch (err) {
       setError(getErrorMessage(err, 'Could not revoke this ticket.'));
     } finally {
-      setActionBusy(false);
+      setRevoking(false);
+      setConfirmRevokeOpen(false);
     }
   }
 
@@ -170,49 +185,85 @@ export default function VerifyPage() {
         </div>
       )}
 
-      {error && (
-        <div className="mt-6">
-          <FormError message={error} />
-        </div>
-      )}
+      <div role="status" aria-live="polite">
+        {error && (
+          <div className="mt-6">
+            <FormError message={error} />
+          </div>
+        )}
+
+        {statusMessage && <p className="sr-only">{statusMessage}</p>}
+
+        {result && (
+          <div className={`mt-6 rounded-lg border p-6 ${STATUS_STYLES[result.status]}`}>
+            <p className="text-lg font-semibold">{STATUS_LABELS[result.status]}</p>
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-foreground">
+              <dt className="text-muted">Event</dt>
+              <dd>{result.eventName}</dd>
+              <dt className="text-muted">Tier / seat</dt>
+              <dd>
+                {result.tier}{result.seat?.trim() ? ` · Seat ${result.seat}` : ' · General admission'}
+              </dd>
+              <dt className="text-muted">Owner</dt>
+              <dd>{result.ownerName}</dd>
+              <dt className="text-muted">On-chain owner</dt>
+              <dd className="truncate font-mono text-xs">{result.onChainOwner}</dd>
+            </dl>
+            <div className="mt-4 flex gap-3" aria-live="off">
+              {result.status === 'VALID' && (
+                <Button
+                  onClick={() => setConfirmCheckInOpen(true)}
+                  loading={checkingIn}
+                  disabled={revoking}
+                  className="text-sm"
+                >
+                  {checkingIn ? 'Checking in…' : 'Check in'}
+                </Button>
+              )}
+              {result.status !== 'REVOKED' && (
+                <Button
+                  onClick={() => setConfirmRevokeOpen(true)}
+                  loading={revoking}
+                  disabled={checkingIn}
+                  variant="danger"
+                  className="text-sm"
+                >
+                  {revoking ? 'Revoking…' : 'Revoke'}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {result && (
-        <div className={`mt-6 rounded-lg border p-6 ${STATUS_STYLES[result.status]}`}>
-          <p className="text-lg font-semibold">{STATUS_LABELS[result.status]}</p>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-foreground">
-            <dt className="text-muted">Event</dt>
-            <dd>{result.eventName}</dd>
-            <dt className="text-muted">Tier / seat</dt>
-            <dd>
-              {result.tier}{result.seat?.trim() ? ` · Seat ${result.seat}` : ' · General admission'}
-            </dd>
+        <ConfirmDialog
+          open={confirmCheckInOpen}
+          title="Check in this ticket?"
+          confirmLabel="Confirm check-in"
+          loadingLabel="Checking in…"
+          loading={checkingIn}
+          onConfirm={handleCheckIn}
+          onCancel={() => {
+            if (!checkingIn) setConfirmCheckInOpen(false);
+          }}
+        >
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-foreground">
             <dt className="text-muted">Owner</dt>
             <dd>{result.ownerName}</dd>
-            <dt className="text-muted">On-chain owner</dt>
-            <dd className="truncate font-mono text-xs">{result.onChainOwner}</dd>
+            <dt className="text-muted">Event</dt>
+            <dd>{result.eventName}</dd>
+            <dt className="text-muted">Ticket type</dt>
+            <dd>
+              {result.tier}
+              {result.seat?.trim() ? ` · Seat ${result.seat}` : ''}
+            </dd>
           </dl>
-          <div className="mt-4 flex gap-3">
-            {result.status === 'VALID' && (
-              <Button
-                onClick={handleCheckIn}
-                loading={actionBusy}
-                className="text-sm"
-              >
-                {actionBusy ? 'Working…' : 'Check in'}
-              </Button>
-            )}
-            {result.status !== 'REVOKED' && (
-              <Button
-                onClick={() => setConfirmRevokeOpen(true)}
-                loading={actionBusy}
-                variant="danger"
-                className="text-sm"
-              >
-                {actionBusy ? 'Working…' : 'Revoke'}
-              </Button>
-            )}
-          </div>
-        </div>
+          <p className="mt-3">
+            Confirm the attendee details above before checking in this ticket. Your wallet will ask
+            you to sign.
+          </p>
+        </ConfirmDialog>
       )}
 
       {result && (
@@ -221,15 +272,29 @@ export default function VerifyPage() {
           title="Revoke this ticket?"
           confirmLabel="Revoke ticket"
           loadingLabel="Revoking…"
-          loading={actionBusy}
+          loading={revoking}
           onConfirm={handleRevoke}
-          onCancel={() => setConfirmRevokeOpen(false)}
+          onCancel={() => {
+            if (!revoking) setConfirmRevokeOpen(false);
+          }}
         >
           <p className="font-medium text-foreground">{describeRevokeTarget(result)}</p>
-          <p className="mt-2">
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-foreground">
+            <dt className="text-muted">Owner</dt>
+            <dd>{result.ownerName}</dd>
+            <dt className="text-muted">Event</dt>
+            <dd>{result.eventName}</dd>
+            <dt className="text-muted">Ticket type</dt>
+            <dd>
+              {result.tier}
+              {result.seat?.trim() ? ` · Seat ${result.seat}` : ''}
+            </dd>
+          </dl>
+          <p className="mt-3">
             Revocation is recorded on-chain and{' '}
             <strong className="text-foreground">can&apos;t be undone</strong>: the ticket will
-            no longer be valid for entry, check-in or resale. Your wallet will ask you to sign.
+            permanently be invalidated and can no longer be used for entry, check-in, or resale.
+            Your wallet will ask you to sign.
           </p>
         </ConfirmDialog>
       )}
