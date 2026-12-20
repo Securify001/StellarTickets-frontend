@@ -478,8 +478,9 @@ export default function MyTicketsPage() {
                   {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps) !==
                     null && (
                     <p className="w-full text-xs text-muted">
-                      Max resale price:{' '}
-                      {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps)}
+                      Resale price (max:{' '}
+                      {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps)}{' '}
+                      XLM)
                     </p>
                   )}
                 </form>

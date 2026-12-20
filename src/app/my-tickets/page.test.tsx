@@ -160,6 +160,32 @@ describe('My tickets actions (#313)', () => {
     });
   });
 
+  it('shows the maximum resale price in XLM below the price input', async () => {
+    await render([
+      ticket({
+        event: {
+          id: 'e1',
+          organizationId: 'o1',
+          name: 'Gig',
+          category: 'CONCERT',
+          venue: 'Hall',
+          startsAt: '2030-01-01T20:00:00Z',
+          endsAt: null,
+          chainEventId: null,
+          maxResaleMultiplierBps: 15_000,
+          royaltyBps: 0,
+          status: 'PUBLISHED',
+        },
+      }),
+    ]);
+
+    await click('List for resale');
+
+    expect(container.querySelector('form p')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      'Resale price (max: 150 XLM)',
+    );
+  });
+
   it('cancels a resale listing', async () => {
     await render([ticket({ status: 'RESALE' })]);
 
