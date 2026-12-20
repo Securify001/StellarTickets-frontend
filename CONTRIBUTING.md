@@ -1,4 +1,4 @@
-# Contributing to StellarTickets/frontend
+ # Contributing to StellarTickets/frontend 
 
 ## Development setup  
 
