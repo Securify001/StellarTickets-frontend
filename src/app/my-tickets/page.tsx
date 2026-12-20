@@ -168,7 +168,7 @@ export default function MyTicketsPage() {
   async function handleLookupRecipient(e: FormEvent, ticket: Ticket) {
     e.preventDefault();
     if (transferEmail.trim().toLowerCase() === user?.email.toLowerCase()) {
-      setError('You already own this ticket.');
+      setError("You can't transfer to yourself");
       return;
     }
     setError(null);
@@ -178,6 +178,10 @@ export default function MyTicketsPage() {
       const recipient = await apiFetch<TransferRecipient>(
         `/users/lookup?email=${encodeURIComponent(transferEmail)}`,
       );
+      if (recipient.id === user?.id) {
+        setError("You can't transfer to yourself");
+        return;
+      }
       setPendingTransfer({ ticketId: ticket.id, recipient });
     } catch (err) {
       setError(getErrorMessage(err, 'Could not find that user.'));
