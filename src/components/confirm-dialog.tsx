@@ -16,13 +16,16 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])';
+
 /**
- * Modal confirmation for hard-to-reverse actions (#278, #103).
+ * Modal confirmation for hard-to-reverse actions (#278, #103, #605).
  *
  * role="alertdialog" + aria-modal, labelled by the title and described by the
- * body. Focus starts on Cancel (the safe choice), Tab is kept inside the
- * dialog, Escape or a backdrop click cancels, and focus returns to whatever
- * opened the dialog when it closes.
+ * body. Focus starts on Cancel (the safe choice), Tab and Shift+Tab wrap inside
+ * the dialog, Escape or a backdrop click cancels, and focus returns to whatever
+ * opened the dialog when it closes or unmounts.
  */
 export function ConfirmDialog({
   open,
@@ -40,15 +43,21 @@ export function ConfirmDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // Capture opener and manage focus when dialog opens/closes
+  // Capture opener and manage focus when dialog opens/closes or unmounts
   useEffect(() => {
-    if (open) {
-      openerRef.current = document.activeElement as HTMLElement | null;
-      panelRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    } else {
+    if (!open) return;
+    openerRef.current = document.activeElement as HTMLElement | null;
+    const panel = panelRef.current;
+    const target =
+      panel?.querySelector<HTMLElement>("[data-autofocus]") ??
+      panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
+      panel;
+    target?.focus();
+
+    return () => {
       openerRef.current?.focus?.();
       openerRef.current = null;
-    }
+    };
   }, [open]);
 
   // Handle keyboard interactions
@@ -62,18 +71,27 @@ export function ConfirmDialog({
         return;
       }
       if (e.key !== "Tab" || !panelRef.current) return;
+      const panel = panelRef.current;
       const focusable = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-        ),
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
       );
-      if (focusable.length === 0) return;
+      if (focusable.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (!panel.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
@@ -96,11 +114,12 @@ export function ConfirmDialog({
     >
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="w-full max-w-lg rounded-lg border border-border bg-surface p-6 shadow-xl"
+        className="w-full max-w-lg rounded-lg border border-border bg-surface p-6 shadow-xl outline-none"
       >
         <h2 id={titleId} className="font-heading text-lg font-bold">
           {title}
