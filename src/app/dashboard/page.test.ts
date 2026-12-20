@@ -41,6 +41,7 @@ const apiFetch = vi.hoisted(() =>
 );
 
 const push = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
@@ -68,7 +69,7 @@ vi.mock('@/lib/auth-context', () => ({
       login: async () => {},
       register: async () => {},
       logout: () => {},
-      refresh: async () => {},
+      refresh,
     };
   },
 }));
@@ -105,6 +106,7 @@ beforeEach(() => {
   authStore.set({ user: null, loading: true });
   apiFetch.mockClear();
   push.mockClear();
+  refresh.mockClear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -265,5 +267,14 @@ describe('DashboardPage Stellar account field', () => {
         body: expect.objectContaining({ stellarAccount: WALLET_A }),
       }),
     );
+  });
+
+  it('refreshes the authenticated user after creating an organization', async () => {
+    authStore.set({ user: makeUser(WALLET_A), loading: false });
+    await render();
+
+    await submit();
+
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });
