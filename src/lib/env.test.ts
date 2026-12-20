@@ -32,6 +32,13 @@ describe('resolveEnv', () => {
     );
   });
 
+  it('requires the Stellar network to be set in production instead of defaulting to testnet', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => resolveEnv('NEXT_PUBLIC_STELLAR_NETWORK', undefined, 'testnet')).toThrow(
+      /NEXT_PUBLIC_STELLAR_NETWORK/,
+    );
+  });
+
   it('treats an empty string the same as missing', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(() => resolveEnv('NEXT_PUBLIC_API_URL', '', 'http://localhost:3000')).toThrow(
