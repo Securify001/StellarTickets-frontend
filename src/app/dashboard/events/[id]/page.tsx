@@ -192,6 +192,7 @@ export default function EventPage({
   }
 
   if (loading || !user || loadingEvent || !event) return null;
+  const hasTicketTypes = Boolean(event.ticketTypes?.length);
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
@@ -232,12 +233,16 @@ export default function EventPage({
           <Button
             onClick={handlePublish}
             loading={publishing}
-            disabled={!event.ticketTypes || event.ticketTypes.length === 0}
+            disabled={!hasTicketTypes}
             className="mt-6"
           >
-            {publishing ? "Publishing…" : "Publish event on-chain"}
+            {publishing
+              ? "Publishing…"
+              : hasTicketTypes
+                ? "Publish event on-chain"
+                : "Add ticket types first"}
           </Button>
-          {(!event.ticketTypes || event.ticketTypes.length === 0) && (
+          {!hasTicketTypes && (
             <p className="mt-2 text-sm text-muted">
               Add at least one ticket type before publishing.
             </p>
