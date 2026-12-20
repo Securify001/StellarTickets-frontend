@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildPublishSummary,
+  eventResaleSettingsPayload,
   eventTimesPayload,
   formatEventDate,
   formatResaleCap,
@@ -24,6 +25,25 @@ describe('formatResaleCap', () => {
 
   it('calls out a 1× cap as no markup', () => {
     expect(formatResaleCap(10_000)).toBe('1× face value (no markup)');
+  });
+});
+
+describe('eventResaleSettingsPayload', () => {
+  it('omits blank settings so the organization defaults apply', () => {
+    expect(eventResaleSettingsPayload('', '')).toEqual({});
+  });
+
+  it('converts provided percentages to basis points and allows either setting alone', () => {
+    expect(eventResaleSettingsPayload('120', '')).toEqual({
+      maxResaleMultiplierBps: 12_000,
+    });
+    expect(eventResaleSettingsPayload('', '5.5')).toEqual({ royaltyBps: 550 });
+  });
+
+  it('rejects values outside the API limits', () => {
+    expect(eventResaleSettingsPayload('99', '')).toHaveProperty('error');
+    expect(eventResaleSettingsPayload('501', '')).toHaveProperty('error');
+    expect(eventResaleSettingsPayload('', '20.1')).toHaveProperty('error');
   });
 });
 

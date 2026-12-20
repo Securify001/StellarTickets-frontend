@@ -11,19 +11,16 @@ import {
   type EventRecord,
   type Organization,
 } from "@/lib/types";
-import { eventTimesPayload, formatEventDate } from "@/lib/event-details";
+import {
+  eventResaleSettingsPayload,
+  eventTimesPayload,
+  formatEventDate,
+} from "@/lib/event-details";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/button";
 import { StatusBadge } from "@/components/status-badge";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { FieldHint, FormField, Input, Select } from "@/components/form-field";
-
-// Resale cap is a multiplier of face value (100% = no markup allowed); royalty is a
-// straightforward percentage of the resale price. Bounds are UI guardrails, not on-chain limits.
-const MIN_RESALE_CAP_PERCENT = 100;
-const MAX_RESALE_CAP_PERCENT = 1000;
-const MIN_ROYALTY_PERCENT = 0;
-const MAX_ROYALTY_PERCENT = 50;
 
 export default function OrganizationPage({
   params,
@@ -43,8 +40,8 @@ export default function OrganizationPage({
   const [venue, setVenue] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
-  const [resaleCapPercent, setResaleCapPercent] = useState("120");
-  const [royaltyPercent, setRoyaltyPercent] = useState("5");
+  const [resaleCapPercent, setResaleCapPercent] = useState("");
+  const [royaltyPercent, setRoyaltyPercent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -75,26 +72,12 @@ export default function OrganizationPage({
       return;
     }
 
-    const resaleCap = Number(resaleCapPercent);
-    const royalty = Number(royaltyPercent);
-    if (
-      !Number.isFinite(resaleCap) ||
-      resaleCap < MIN_RESALE_CAP_PERCENT ||
-      resaleCap > MAX_RESALE_CAP_PERCENT
-    ) {
-      setError(
-        `Resale cap must be between ${MIN_RESALE_CAP_PERCENT}% and ${MAX_RESALE_CAP_PERCENT}% of face value.`,
-      );
-      return;
-    }
-    if (
-      !Number.isFinite(royalty) ||
-      royalty < MIN_ROYALTY_PERCENT ||
-      royalty > MAX_ROYALTY_PERCENT
-    ) {
-      setError(
-        `Royalty must be between ${MIN_ROYALTY_PERCENT}% and ${MAX_ROYALTY_PERCENT}%.`,
-      );
+    const resaleSettings = eventResaleSettingsPayload(
+      resaleCapPercent,
+      royaltyPercent,
+    );
+    if ("error" in resaleSettings) {
+      setError(resaleSettings.error);
       return;
     }
 
@@ -107,8 +90,7 @@ export default function OrganizationPage({
           category,
           venue,
           ...times,
-          maxResaleMultiplierBps: Math.round(resaleCap * 100),
-          royaltyBps: Math.round(royalty * 100),
+          ...resaleSettings,
         },
       });
       setEvents((prev) => [event, ...prev]);
@@ -117,8 +99,8 @@ export default function OrganizationPage({
       setVenue("");
       setStartsAt("");
       setEndsAt("");
-      setResaleCapPercent("120");
-      setRoyaltyPercent("5");
+      setResaleCapPercent("");
+      setRoyaltyPercent("");
     } catch (err) {
       setError(getErrorMessage(err, "Could not create the event."));
     } finally {
@@ -215,37 +197,36 @@ export default function OrganizationPage({
             onChange={(e) => setEndsAt(e.target.value)}
           />
         </FormField>
-        <FormField label="Resale cap (% of face value)">
+        <FormField label="Maximum resale price (% of face value, optional)">
           <Input
-            required
             type="number"
             inputMode="decimal"
-            min={MIN_RESALE_CAP_PERCENT}
-            max={MAX_RESALE_CAP_PERCENT}
-            step="1"
+            min="100"
+            max="500"
+            step="0.01"
+            placeholder="Use organization default"
             value={resaleCapPercent}
             onChange={(e) => setResaleCapPercent(e.target.value)}
           />
           <FieldHint>
-            The most a ticket can resell for, as a percentage of face value. 120
-            means resales are capped at 1.2× face value; 100 means no markup is
-            allowed.
+            Leave blank to use the organization default. 120 means resales are
+            capped at 1.2× face value; 100 means no markup is allowed.
           </FieldHint>
         </FormField>
-        <FormField label="Organizer royalty on resale (%)">
+        <FormField label="Organizer royalty on resale (%, optional)">
           <Input
-            required
             type="number"
             inputMode="decimal"
-            min={MIN_ROYALTY_PERCENT}
-            max={MAX_ROYALTY_PERCENT}
-            step="0.1"
+            min="0"
+            max="20"
+            step="0.01"
+            placeholder="Use organization default"
             value={royaltyPercent}
             onChange={(e) => setRoyaltyPercent(e.target.value)}
           />
           <FieldHint>
-            Percentage of each resale that&apos;s paid to you automatically
-            on-chain. Set to 0 for no royalty.
+            Leave blank to use the organization default. Set to 0 for no
+            royalty.
           </FieldHint>
         </FormField>
         <Button type="submit" loading={submitting} className="self-start">
