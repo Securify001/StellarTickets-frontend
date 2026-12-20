@@ -220,7 +220,7 @@ export default function VerifyPage() {
                   {checkingIn ? 'Checking in…' : 'Check in'}
                 </Button>
               )}
-              {result.status !== 'REVOKED' && (
+              {result.status === 'VALID' && (
                 <Button
                   onClick={() => setConfirmRevokeOpen(true)}
                   loading={revoking}
