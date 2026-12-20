@@ -45,10 +45,10 @@ function ticket(overrides: Partial<Ticket>): Ticket {
 let container: HTMLDivElement;
 let root: Root;
 
-async function render(tickets: Ticket[]) {
+async function render(tickets: Ticket[], recipientId = 'u2') {
   apiFetch.mockImplementation(async (path: string) => {
     if (path === '/tickets/mine') return tickets;
-    if (path.startsWith('/users/lookup')) return { id: 'u2', name: 'Bob' };
+    if (path.startsWith('/users/lookup')) return { id: recipientId, name: 'Bob' };
     if (path.startsWith('/tickets/') && !path.includes('confirm')) return { unsignedXdr: 'UNSIGNED' };
     return {};
   });
@@ -109,6 +109,21 @@ describe('My tickets actions (#313)', () => {
       method: 'POST',
       body: { toUserId: 'u2', signedXdr: 'SIGNED' },
     });
+  });
+
+  it('rejects a recipient who resolves to the current user', async () => {
+    await render([ticket({})], 'u1');
+
+    await click('Transfer');
+    await type('#transfer-email-t1', 'another-address@example.com');
+    await click('Send');
+
+    expect(container.textContent).toContain("You can't transfer to yourself");
+    expect(container.textContent).not.toContain('Confirm');
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      '/tickets/t1/transfer',
+      expect.anything(),
+    );
   });
 
   it('fades the ticket out and names the recipient after a transfer (#266)', async () => {
