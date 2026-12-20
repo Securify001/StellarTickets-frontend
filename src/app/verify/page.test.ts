@@ -92,9 +92,9 @@ async function render() {
   await act(async () => root.render(createElement(VerifyPage)));
 }
 
-async function lookupTicket() {
+async function lookupTicket(result = VERIFY_RESULT) {
   // Fill in the code and submit the form to trigger lookup.
-  apiFetchMock.mockResolvedValueOnce(VERIFY_RESULT);
+  apiFetchMock.mockResolvedValueOnce(result);
   const input = container.querySelector<HTMLInputElement>('input[placeholder="Ticket code"]')!;
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -114,6 +114,19 @@ function errorText(): string {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('VerifyPage wallet mismatch check (#237)', () => {
+  it.each(['USED', 'REVOKED', 'RESALE'] as const)(
+    'does not show revoke for a %s ticket',
+    async (status) => {
+      await render();
+      await lookupTicket({ ...VERIFY_RESULT, status });
+
+      expect(
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+          .some((button) => button.textContent?.includes('Revoke')),
+      ).toBe(false);
+    },
+  );
+
   it('calls signAndSubmit on check-in when wallets match', async () => {
     await render();
     await lookupTicket();
