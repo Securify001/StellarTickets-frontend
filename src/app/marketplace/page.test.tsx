@@ -79,13 +79,40 @@ afterEach(() => {
 });
 
 describe('Marketplace wallet rejections (#234)', () => {
-  it('shows the wallet message when a buy signature is rejected', async () => {
+  it('shows purchase details and only starts the transaction after confirmation', async () => {
     signTransaction.mockRejectedValue(new WalletError('You declined the purchase in Freighter'));
     await render();
     await click('Buy');
 
+    expect(container.textContent).toContain('Confirm ticket purchase?');
+    expect(container.textContent).toContain('Gig');
+    expect(container.textContent).toContain('2030');
+    expect(container.textContent).toContain('GA');
+    expect(container.textContent).toContain('120 XLM');
+    expect(container.textContent).toContain('Alice S.');
+    expect(container.textContent).toContain('irreversible');
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      '/tickets/ticket-1/buy-resale',
+      expect.anything(),
+    );
+
+    await click('Confirm purchase');
+
     expect(signTransaction).toHaveBeenCalledWith('UNSIGNED', 'GWALLET');
     expect(container.textContent).toContain('You declined the purchase in Freighter');
+  });
+
+  it('does not start a transaction when the purchase is cancelled', async () => {
+    await render();
+    await click('Buy');
+    await click('Cancel');
+
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      '/tickets/ticket-1/buy-resale',
+      expect.anything(),
+    );
+    expect(signTransaction).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain('Confirm ticket purchase?');
   });
 });
 
