@@ -78,6 +78,10 @@ export function Navbar() {
     firstFocusable?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        return;
+      }
       if (e.key !== "Tab") return;
 
       if (e.shiftKey) {
