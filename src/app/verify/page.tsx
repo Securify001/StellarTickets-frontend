@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { useRequireAuth } from '@/lib/use-require-auth';
 import { apiFetch, getErrorMessage } from '@/lib/api';
@@ -27,6 +27,7 @@ interface VerifyResult {
 export default function VerifyPage() {
   const { user, loading } = useAuth();
   const [code, setCode] = useState('');
+  const codeInputRef = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -98,6 +99,8 @@ export default function VerifyPage() {
           body: { signedXdr },
         }),
       );
+      setCode('');
+      codeInputRef.current?.focus();
       setResult({ ...result, status: 'USED' });
       const owner = result.ownerName.trim();
       setStatusMessage(
@@ -158,6 +161,7 @@ export default function VerifyPage() {
         <label htmlFor="ticket-code" className="sr-only">Ticket code</label>
         <input
           id="ticket-code"
+          ref={codeInputRef}
           required
           placeholder="Ticket code"
           value={code}
