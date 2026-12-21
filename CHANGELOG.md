@@ -1,5 +1,5 @@
 # Changelog
-
+ 
 All notable changes to the frontend are documented here. This project
 follows [Keep a Changelog](https://keepachangelog.com/).
 

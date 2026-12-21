@@ -48,6 +48,34 @@ export function maxResalePrice(price: string | undefined, bps: number | undefine
   return ((BigInt(price) * BigInt(bps)) / BigInt(10_000)).toString();
 }
 
+/** Optional resale settings for event creation; blank values use organization defaults. */
+export function eventResaleSettingsPayload(
+  resaleCapPercent: string,
+  royaltyPercent: string,
+):
+  | { maxResaleMultiplierBps?: number; royaltyBps?: number }
+  | { error: string } {
+  const settings: { maxResaleMultiplierBps?: number; royaltyBps?: number } = {};
+
+  if (resaleCapPercent.trim()) {
+    const resaleCap = Number(resaleCapPercent);
+    if (!Number.isFinite(resaleCap) || resaleCap < 100 || resaleCap > 500) {
+      return { error: 'Resale cap must be between 100% and 500% of face value.' };
+    }
+    settings.maxResaleMultiplierBps = Math.round(resaleCap * 100);
+  }
+
+  if (royaltyPercent.trim()) {
+    const royalty = Number(royaltyPercent);
+    if (!Number.isFinite(royalty) || royalty < 0 || royalty > 20) {
+      return { error: 'Royalty must be between 0% and 20%.' };
+    }
+    settings.royaltyBps = Math.round(royalty * 100);
+  }
+
+  return settings;
+}
+
 /**
  * Locale date + time, e.g. "Sat, 20 Jun 2026, 19:00".
  * When `endsAt` is provided, renders a start–end range:

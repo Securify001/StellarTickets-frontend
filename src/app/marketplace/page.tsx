@@ -21,6 +21,7 @@ export default function MarketplacePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [buyingTicketId, setBuyingTicketId] = useState<string | null>(null);
   const [pendingListing, setPendingListing] = useState<ResaleListing | null>(null);
+  const [selectedListing, setSelectedListing] = useState<ResaleListing | null>(null);
 
   useRequireAuth();
 
@@ -43,6 +44,7 @@ export default function MarketplacePage() {
     if (!user?.stellarPublicKey) {
       setError('Connect your wallet before buying a resale ticket.');
       setPendingListing(null);
+      setSelectedListing(null);
       return;
     }
 
@@ -62,8 +64,11 @@ export default function MarketplacePage() {
       );
       setNotice('Ticket purchased — find it under My tickets.');
       setListings((prev) => prev.filter((l) => l.ticketId !== listing.ticketId));
+      setListings((prev) => prev.filter((l) => l.ticketId !== ticketId));
+      setSelectedListing(null);
     } catch (err) {
       setError(getErrorMessage(err, 'Could not complete the purchase.'));
+      setSelectedListing(null);
     } finally {
       setBuyingTicketId(null);
       setPendingListing(null);
@@ -93,7 +98,9 @@ export default function MarketplacePage() {
       {loadingListings ? (
         <p className="mt-8 text-muted">Loading…</p>
       ) : listings.length === 0 ? (
-        <p className="mt-8 text-muted">No tickets are listed for resale right now.</p>
+        error ? null : (
+          <p className="mt-8 text-muted">No tickets are listed for resale right now.</p>
+        )
       ) : (
         <ul className="mt-8 flex flex-col gap-3">
           {listings.map((listing) => {
@@ -121,6 +128,7 @@ export default function MarketplacePage() {
                   <span className="font-mono">{listing.price}</span>
                   <Button
                     onClick={() => handleBuy(listing)}
+                    onClick={() => setSelectedListing(listing)}
                     loading={buyingTicketId === listing.ticketId}
                     disabled={isOwnListing}
                     className="text-sm"
@@ -164,6 +172,39 @@ export default function MarketplacePage() {
           </p>
         </ConfirmDialog>
       )}
+      <ConfirmDialog
+        open={selectedListing !== null}
+        title="Confirm resale purchase?"
+        confirmLabel="Confirm purchase"
+        loadingLabel="Buying…"
+        loading={buyingTicketId !== null}
+        onConfirm={() => {
+          if (selectedListing) void handleBuy(selectedListing.ticketId);
+        }}
+        onCancel={() => {
+          if (buyingTicketId === null) setSelectedListing(null);
+        }}
+      >
+        {selectedListing && (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-foreground">
+              <dt className="text-muted">Event</dt>
+              <dd>{selectedListing.ticket.event.name}</dd>
+              <dt className="text-muted">Date</dt>
+              <dd>{formatEventDate(selectedListing.ticket.event.startsAt)}</dd>
+              <dt className="text-muted">Ticket type</dt>
+              <dd>{selectedListing.ticket.ticketType.name}</dd>
+              <dt className="text-muted">Price</dt>
+              <dd>{selectedListing.price} XLM</dd>
+              <dt className="text-muted">Seller</dt>
+              <dd>{publicSellerName(selectedListing.seller?.name)}</dd>
+            </dl>
+            <p className="mt-3 text-danger">
+              This transaction is irreversible. Review the purchase details before continuing.
+            </p>
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

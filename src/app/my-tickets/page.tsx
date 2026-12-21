@@ -168,7 +168,7 @@ export default function MyTicketsPage() {
   async function handleLookupRecipient(e: FormEvent, ticket: Ticket) {
     e.preventDefault();
     if (transferEmail.trim().toLowerCase() === user?.email.toLowerCase()) {
-      setError('You already own this ticket.');
+      setError("You can't transfer to yourself");
       return;
     }
     setError(null);
@@ -178,6 +178,10 @@ export default function MyTicketsPage() {
       const recipient = await apiFetch<TransferRecipient>(
         `/users/lookup?email=${encodeURIComponent(transferEmail)}`,
       );
+      if (recipient.id === user?.id) {
+        setError("You can't transfer to yourself");
+        return;
+      }
       setPendingTransfer({ ticketId: ticket.id, recipient });
     } catch (err) {
       setError(getErrorMessage(err, 'Could not find that user.'));
@@ -293,6 +297,7 @@ export default function MyTicketsPage() {
   if (loading || !user) return null;
 
   const isValidResalePrice = /^[1-9]\d*$/.test(resalePrice);
+  const resalePriceInvalid = resalePrice !== '' && !isValidResalePrice;
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
@@ -460,7 +465,10 @@ export default function MyTicketsPage() {
                     placeholder="Asking price"
                     value={resalePrice}
                     onChange={(e) => setResalePrice(e.target.value)}
-                    aria-invalid={resalePrice !== '' && !isValidResalePrice}
+                    aria-invalid={resalePriceInvalid}
+                    aria-describedby={
+                      resalePriceInvalid ? `resale-price-error-${ticket.id}` : undefined
+                    }
                     className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
                   />
                   <Button
@@ -471,11 +479,21 @@ export default function MyTicketsPage() {
                   >
                     {busyTicketId === ticket.id ? 'Listing…' : 'List'}
                   </Button>
+                  {resalePriceInvalid && (
+                    <p
+                      id={`resale-price-error-${ticket.id}`}
+                      role="alert"
+                      className="w-full text-xs text-danger"
+                    >
+                      Enter a whole number greater than 0.
+                    </p>
+                  )}
                   {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps) !==
                     null && (
                     <p className="w-full text-xs text-muted">
-                      Max resale price:{' '}
-                      {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps)}
+                      Resale price (max:{' '}
+                      {maxResalePrice(ticket.ticketType?.price, ticket.event?.maxResaleMultiplierBps)}{' '}
+                      XLM)
                     </p>
                   )}
                 </form>

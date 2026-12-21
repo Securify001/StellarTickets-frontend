@@ -8,7 +8,7 @@ interface BarcodeDetectorLike {
 
 type BarcodeDetectorCtor = new (options?: { formats: string[] }) => BarcodeDetectorLike;
 
-function cameraErrorMessage(err: unknown): string {
+export function cameraErrorMessage(err: unknown): string {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return 'Camera access was denied. Allow camera permission in your browser, or enter the code manually.';

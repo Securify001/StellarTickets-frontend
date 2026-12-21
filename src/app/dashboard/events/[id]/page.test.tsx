@@ -59,7 +59,9 @@ const event = {
   status: 'DRAFT',
   organizationId: 'o1',
   organization: { name: 'Org' },
-  ticketTypes: [],
+  ticketTypes: [
+    { id: 'tt1', name: 'GA', price: '10', quantityTotal: 100, quantityIssued: 0 },
+  ],
 };
 
 const params = Promise.resolve({ id: 'e1' });
@@ -67,9 +69,9 @@ const params = Promise.resolve({ id: 'e1' });
 let container: HTMLDivElement;
 let root: Root;
 
-async function render() {
+async function render(eventRecord = event) {
   apiFetch.mockImplementation(async (path: string) => {
-    if (path === '/events/e1') return event;
+    if (path === '/events/e1') return eventRecord;
     if (path === '/events/e1/publish') return { unsignedXdr: 'UNSIGNED' };
     return {};
   });
@@ -110,6 +112,15 @@ afterEach(() => {
 });
 
 describe('Event page wallet rejections (#233)', () => {
+  it('disables publishing and prompts for ticket types when none exist', async () => {
+    await render({ ...event, ticketTypes: [] });
+
+    expect(button('Add ticket types first').disabled).toBe(true);
+    expect(container.textContent).toContain(
+      'Add at least one ticket type before publishing.',
+    );
+  });
+
   it('shows the wallet message when a publish signature is rejected', async () => {
     signTransaction.mockRejectedValue(new WalletError('You declined the publish in Freighter'));
     await render();

@@ -45,10 +45,10 @@ function ticket(overrides: Partial<Ticket>): Ticket {
 let container: HTMLDivElement;
 let root: Root;
 
-async function render(tickets: Ticket[]) {
+async function render(tickets: Ticket[], recipientId = 'u2') {
   apiFetch.mockImplementation(async (path: string) => {
     if (path === '/tickets/mine') return tickets;
-    if (path.startsWith('/users/lookup')) return { id: 'u2', name: 'Bob' };
+    if (path.startsWith('/users/lookup')) return { id: recipientId, name: 'Bob' };
     if (path.startsWith('/tickets/') && !path.includes('confirm')) return { unsignedXdr: 'UNSIGNED' };
     return {};
   });
@@ -111,6 +111,21 @@ describe('My tickets actions (#313)', () => {
     });
   });
 
+  it('rejects a recipient who resolves to the current user', async () => {
+    await render([ticket({})], 'u1');
+
+    await click('Transfer');
+    await type('#transfer-email-t1', 'another-address@example.com');
+    await click('Send');
+
+    expect(container.textContent).toContain("You can't transfer to yourself");
+    expect(container.textContent).not.toContain('Confirm');
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      '/tickets/t1/transfer',
+      expect.anything(),
+    );
+  });
+
   it('fades the ticket out and names the recipient after a transfer (#266)', async () => {
     await render([ticket({})]);
     await click('Transfer');
@@ -143,6 +158,32 @@ describe('My tickets actions (#313)', () => {
       method: 'POST',
       body: { price: '120', signedXdr: 'SIGNED' },
     });
+  });
+
+  it('shows the maximum resale price in XLM below the price input', async () => {
+    await render([
+      ticket({
+        event: {
+          id: 'e1',
+          organizationId: 'o1',
+          name: 'Gig',
+          category: 'CONCERT',
+          venue: 'Hall',
+          startsAt: '2030-01-01T20:00:00Z',
+          endsAt: null,
+          chainEventId: null,
+          maxResaleMultiplierBps: 15_000,
+          royaltyBps: 0,
+          status: 'PUBLISHED',
+        },
+      }),
+    ]);
+
+    await click('List for resale');
+
+    expect(container.querySelector('form p')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      'Resale price (max: 150 XLM)',
+    );
   });
 
   it('cancels a resale listing', async () => {

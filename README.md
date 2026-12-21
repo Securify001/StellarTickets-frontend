@@ -1,7 +1,7 @@
 # StellarTickets — Frontend
 
 Next.js app for [StellarTickets](https://github.com/StellarTickets) —
-*Secure. Verifiable. Powered by Stellar.*
+*Secure. Verifiable. Powered by Stellar.* 
 
 Marketing site, organizer dashboard, resale marketplace, and gate-staff
 verification tool, all talking to the

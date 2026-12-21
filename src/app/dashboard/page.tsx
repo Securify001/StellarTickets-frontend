@@ -12,7 +12,7 @@ import { Button } from '@/components/button';
 import { FieldHint, FormField, Input, Select } from '@/components/form-field';
 
 export default function DashboardPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, refresh } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(true);
 
@@ -87,6 +87,7 @@ export default function DashboardPage() {
         method: 'POST',
         body: { name, slug, industry, stellarAccount },
       });
+      await refresh();
       setOrgs((prev) => [org, ...prev]);
       setName('');
       setSlug('');
@@ -152,13 +153,13 @@ export default function DashboardPage() {
             value={slug}
             onChange={handleSlugChange}
             onBlur={handleSlugBlur}
-            aria-describedby={slugError ? ‘slug-error slug-help’ : ‘slug-help’}
+            aria-describedby={slugError ? 'slug-error slug-help' : 'slug-help'}
             aria-invalid={slugError ? true : undefined}
           />
           <FieldHint id="slug-help">
             {slug
               ? `Your organization identifier: ${slug} — lowercase letters, numbers and hyphens only.`
-              : ‘A short, unique identifier for your organization — lowercase letters, numbers and hyphens.’}
+              : 'A short, unique identifier for your organization — lowercase letters, numbers and hyphens.'}
           </FieldHint>
           {slugError && <span id="slug-error" role="alert" className="text-xs text-danger">{slugError}</span>}
         </FormField>
