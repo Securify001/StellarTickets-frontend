@@ -20,6 +20,7 @@ export default function MarketplacePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [buyingTicketId, setBuyingTicketId] = useState<string | null>(null);
+  const [pendingListing, setPendingListing] = useState<ResaleListing | null>(null);
   const [selectedListing, setSelectedListing] = useState<ResaleListing | null>(null);
 
   useRequireAuth();
@@ -32,27 +33,37 @@ export default function MarketplacePage() {
       .finally(() => setLoadingListings(false));
   }, [user]);
 
-  async function handleBuy(ticketId: string) {
+  function handleBuy(listing: ResaleListing) {
+    setError(null);
+    setNotice(null);
+    setPendingListing(listing);
+  }
+
+  async function confirmBuy() {
+    if (!pendingListing) return;
     if (!user?.stellarPublicKey) {
       setError('Connect your wallet before buying a resale ticket.');
+      setPendingListing(null);
       setSelectedListing(null);
       return;
     }
+
+    const listing = pendingListing;
     setError(null);
-    setNotice(null);
-    setBuyingTicketId(ticketId);
+    setBuyingTicketId(listing.ticketId);
     try {
       const { unsignedXdr } = await apiFetch<{ unsignedXdr: string }>(
-        `/tickets/${ticketId}/buy-resale`,
+        `/tickets/${listing.ticketId}/buy-resale`,
         { method: 'POST' },
       );
       await signAndSubmit(unsignedXdr, user.stellarPublicKey, (signedXdr) =>
-        apiFetch(`/tickets/${ticketId}/confirm-buy-resale`, {
+        apiFetch(`/tickets/${listing.ticketId}/confirm-buy-resale`, {
           method: 'POST',
           body: { signedXdr },
         }),
       );
       setNotice('Ticket purchased — find it under My tickets.');
+      setListings((prev) => prev.filter((l) => l.ticketId !== listing.ticketId));
       setListings((prev) => prev.filter((l) => l.ticketId !== ticketId));
       setSelectedListing(null);
     } catch (err) {
@@ -60,6 +71,7 @@ export default function MarketplacePage() {
       setSelectedListing(null);
     } finally {
       setBuyingTicketId(null);
+      setPendingListing(null);
     }
   }
 
@@ -115,6 +127,7 @@ export default function MarketplacePage() {
                 <div className="flex shrink-0 items-center gap-4">
                   <span className="font-mono">{listing.price}</span>
                   <Button
+                    onClick={() => handleBuy(listing)}
                     onClick={() => setSelectedListing(listing)}
                     loading={buyingTicketId === listing.ticketId}
                     disabled={isOwnListing}
@@ -129,6 +142,36 @@ export default function MarketplacePage() {
         </ul>
       )}
 
+      {pendingListing && (
+        <ConfirmDialog
+          open
+          title="Confirm ticket purchase?"
+          confirmLabel="Confirm purchase"
+          loadingLabel="Purchasing…"
+          loading={buyingTicketId === pendingListing.ticketId}
+          onConfirm={confirmBuy}
+          onCancel={() => {
+            if (!buyingTicketId) setPendingListing(null);
+          }}
+        >
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-foreground">
+            <dt className="text-muted">Event</dt>
+            <dd>{pendingListing.ticket.event.name}</dd>
+            <dt className="text-muted">Date</dt>
+            <dd>{formatEventDate(pendingListing.ticket.event.startsAt)}</dd>
+            <dt className="text-muted">Ticket type</dt>
+            <dd>{pendingListing.ticket.ticketType.name}</dd>
+            <dt className="text-muted">Price</dt>
+            <dd>{pendingListing.price} XLM</dd>
+            <dt className="text-muted">Seller</dt>
+            <dd>{publicSellerName(pendingListing.seller?.name)}</dd>
+          </dl>
+          <p className="mt-3">
+            This transaction is <strong className="text-foreground">irreversible</strong>. Please
+            verify the purchase details before continuing.
+          </p>
+        </ConfirmDialog>
+      )}
       <ConfirmDialog
         open={selectedListing !== null}
         title="Confirm resale purchase?"
