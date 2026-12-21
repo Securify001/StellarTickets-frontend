@@ -108,7 +108,7 @@ async function lookupTicket(result = VERIFY_RESULT) {
 }
 
 function errorText(): string {
-  return container.querySelector('[role="alert"]')?.textContent ?? '';
+  return container.querySelector('.text-danger')?.textContent ?? '';
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -132,12 +132,32 @@ describe('VerifyPage wallet mismatch check (#237)', () => {
     await lookupTicket();
 
     apiFetchMock.mockResolvedValueOnce({ unsignedXdr: 'xdr' }); // /check-in
-    apiFetchMock.mockResolvedValueOnce({}); // /confirm-check-in
-
     const checkInBtn = container.querySelector<HTMLButtonElement>('button[class*="text-sm"]');
     await act(async () => { checkInBtn?.click(); });
-
+    const confirmBtn = container.querySelector<HTMLButtonElement>('[data-testid="confirm-btn"]');
+    await act(async () => { confirmBtn?.click(); });
     expect(onchainMock.signAndSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears and refocuses the code field after a successful check-in', async () => {
+    await render();
+    await lookupTicket();
+
+    apiFetchMock.mockResolvedValueOnce({ unsignedXdr: 'xdr' });
+
+    const checkInBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Check in'));
+    await act(async () => { checkInBtn?.click(); });
+
+    const confirmBtn = container.querySelector<HTMLButtonElement>('[data-testid="confirm-btn"]');
+    expect(confirmBtn).not.toBeNull();
+    await act(async () => { confirmBtn?.click(); });
+
+    const input = container.querySelector<HTMLInputElement>('#ticket-code');
+    expect(input?.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(container.textContent).toContain('Used');
+    expect(container.textContent).toContain('Ticket checked in successfully for Ada.');
   });
 
   it('blocks check-in and shows mismatch error when Freighter has a different account', async () => {
@@ -149,6 +169,8 @@ describe('VerifyPage wallet mismatch check (#237)', () => {
     const checkInBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
       .find((b) => b.textContent?.includes('Check in'));
     await act(async () => { checkInBtn?.click(); });
+    const confirmBtn = container.querySelector<HTMLButtonElement>('[data-testid="confirm-btn"]');
+    await act(async () => { confirmBtn?.click(); });
 
     expect(onchainMock.signAndSubmit).not.toHaveBeenCalled();
     expect(errorText()).toMatch(/wallet mismatch/i);
@@ -184,6 +206,8 @@ describe('VerifyPage wallet mismatch check (#237)', () => {
     const checkInBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
       .find((b) => b.textContent?.includes('Check in'));
     await act(async () => { checkInBtn?.click(); });
+    const confirmBtn = container.querySelector<HTMLButtonElement>('[data-testid="confirm-btn"]');
+    await act(async () => { confirmBtn?.click(); });
 
     expect(errorText()).toContain(WALLET_A); // expected key
     expect(errorText()).toContain(WALLET_B); // actual Freighter key
