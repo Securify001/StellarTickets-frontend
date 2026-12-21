@@ -1,6 +1,6 @@
  # Contributing to StellarTickets/frontend 
 
-## Development setup  
+## Development setup   
 
 ```bash
 npm install
